@@ -137,6 +137,27 @@
     return current;
   }
 
+  // Pure envelope arithmetic (no DOM): footprint after setbacks, then floors
+  // capped by whichever binds first, the height limit or the floor area ratio.
+  // Extracted unchanged from regenerate() so it can be unit tested.
+  function computeEnvelope(parcelPoly, setbacks, maxH, floorH, far) {
+    var lotArea = shoelaceArea(parcelPoly);
+    var footprint = offsetPolygonInward(parcelPoly, setbacks);
+    var footprintArea = footprint.length >= 3 ? shoelaceArea(footprint) : 0;
+    var footprintPerimeter = footprint.length >= 3 ? polygonPerimeter(footprint) : 0;
+    var floorsByHeight = Math.max(0, Math.floor(maxH / floorH));
+    var maxGFA = far * lotArea;
+    var floorsByFAR = footprintArea > 0 ? Math.floor(maxGFA / footprintArea) : 0;
+    var floors = Math.max(0, Math.min(floorsByHeight, floorsByFAR));
+    var gfa = floors * footprintArea;
+    return {
+      lotArea: lotArea, footprint: footprint, footprintArea: footprintArea, footprintPerimeter: footprintPerimeter,
+      floorsByHeight: floorsByHeight, maxGFA: maxGFA, floorsByFAR: floorsByFAR, floors: floors,
+      builtHeight: floors * floorH, gfa: gfa, farAchieved: lotArea > 0 ? gfa / lotArea : 0,
+      limitedBy: floors === 0 ? "no buildable envelope" : (floorsByHeight <= floorsByFAR ? "height limit" : "FAR limit"),
+    };
+  }
+
   // ==========================================================================
   // Parcel presets: irregular, convex parcel shapes, each with per-edge
   // setbacks and labels. Vertices are CCW in the x-z (ground) plane.
@@ -400,19 +421,11 @@
 
     var parcel = currentParcel();
     var parcelPoly = parcel.poly, setbacks = parcel.setbacks;
-    var lotArea = shoelaceArea(parcelPoly);
-    var footprint = offsetPolygonInward(parcelPoly, setbacks);
-    var footprintArea = footprint.length >= 3 ? shoelaceArea(footprint) : 0;
-    var footprintPerimeter = footprint.length >= 3 ? polygonPerimeter(footprint) : 0;
-
-    var floorsByHeight = Math.max(0, Math.floor(maxH / floorH));
-    var maxGFA = far * lotArea;
-    var floorsByFAR = footprintArea > 0 ? Math.floor(maxGFA / footprintArea) : 0;
-    var floors = Math.max(0, Math.min(floorsByHeight, floorsByFAR));
-    var builtHeight = floors * floorH;
-    var gfa = floors * footprintArea;
-    var farAchieved = lotArea > 0 ? gfa / lotArea : 0;
-    var limitedBy = floors === 0 ? "no buildable envelope" : (floorsByHeight <= floorsByFAR ? "height limit" : "FAR limit");
+    var env = computeEnvelope(parcelPoly, setbacks, maxH, floorH, far);
+    var lotArea = env.lotArea, footprint = env.footprint, footprintArea = env.footprintArea;
+    var footprintPerimeter = env.footprintPerimeter, floorsByHeight = env.floorsByHeight;
+    var maxGFA = env.maxGFA, floorsByFAR = env.floorsByFAR, floors = env.floors;
+    var builtHeight = env.builtHeight, gfa = env.gfa, farAchieved = env.farAchieved, limitedBy = env.limitedBy;
 
     clearGroup(genGroup);
     genGroup.add(polygonOutline(parcelPoly, 0.02, 0x3a4148));
@@ -520,12 +533,11 @@
   // assigns each a functional zone (residential / commercial / administrative
   // / park), each with its own envelope rules. Zone assignment can be done
   // with AI using directional language ("commercial along the south edge,
-  // park in the northeast corner"), the same centroid-position + fuzzy-
-  // direction pattern this lab's own DigitalFUTURES workshop team used for
-  // urban functional zoning: higher X = more east, higher Z = more north,
+  // park in the northeast corner"), using a centroid-position + fuzzy-
+  // direction classification: higher X = more east, higher Z = more north,
   // "most east" = max, "southwest" = low X and Z relative to the median.
-  // This moves the tool from a single building envelope to actual urban
-  // form at block scale, matching Decoding Urban Form's own name.
+  // This moves the tool from a single building envelope to urban form at
+  // block scale.
   // ==========================================================================
 
   var ZONE_RULES = {
@@ -1014,9 +1026,8 @@
 
   // ==========================================================================
   // Conversational refinement: follow-up instructions applied against the
-  // current state, not a fresh parse, mirroring the "prompt, iterate, and
-  // refine... conversationally" workflow this lab's own MCP-Grasshopper
-  // paper describes, rather than a single one-shot generation.
+  // current state, not a fresh parse, a prompt, iterate, and refine
+  // workflow rather than a single one-shot generation.
   // ==========================================================================
 
   var REFINE_SYSTEM = "You are refining an already-generated building massing based on a follow-up " +

@@ -1,0 +1,13 @@
+{
+  "name": "parametric-massing-generator",
+  "private": true,
+  "description": "Static site; Node is used only to run tests.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

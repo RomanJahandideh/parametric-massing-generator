@@ -32,7 +32,7 @@ It's a first-pass generative check, the kind of thing you'd want before spending
 
 This is the biggest step up in scope, from generating a single building's envelope to generating an entire block. A larger site is subdivided into a grid of parcels (with a street/access gap between them), and each parcel gets a functional zone, residential, commercial, administrative, or park, each with its own real setback, height, and FAR rules. Park parcels get no building at all, just open space.
 
-Zoning can be assigned with AI, using directional language the way a planner actually talks: *"commercial along the south edge, a park in the northeast corner, residential everywhere else."* Claude gets each parcel's normalized position in the site (0 to 1 on each axis) and interprets fuzzy relational language against the *other parcels in the set*, "most east" means the highest X among them, not a fixed threshold, mirroring the exact coordinate-and-fuzzy-direction classification approach documented for the Urban Functional Zoning team in this lab's own DigitalFUTURES 2025 workshop paper. The whole block regenerates, with a live 3D scene, a color-coded 2D plan view (correctly north-up), and aggregate stats, total site area, total GFA, block-wide FAR, and a per-zone parcel breakdown.
+Zoning can be assigned with AI, using directional language the way a planner actually talks: *"commercial along the south edge, a park in the northeast corner, residential everywhere else."* Claude gets each parcel's normalized position in the site (0 to 1 on each axis) and interprets fuzzy relational language against the *other parcels in the set*, "most east" means the highest X among them, not a fixed threshold, a coordinate-and-fuzzy-direction classification approach. The whole block regenerates, with a live 3D scene, a color-coded 2D plan view (correctly north-up), and aggregate stats, total site area, total GFA, block-wide FAR, and a per-zone parcel breakdown.
 
 This moves the tool from a single-building generator to something that actually produces **urban form**, the project's own name, not just one massing envelope in isolation.
 
@@ -40,7 +40,7 @@ This moves the tool from a single-building generator to something that actually 
 
 Since Vancouver is the test bed for a lot of current zoning-and-AI research, there's a "Zoning preset" dropdown with the City of Vancouver's **R1-1 (Residential Inclusive)** district, the multiplex zoning that replaced single-family-only RS zoning citywide in November 2023. This isn't a rounded-off approximation, it's the district's real base provisions: 4.9m front setback, 1.2m side yards, 10.7m rear yard, 11.5m / 3-storey height limit, and a floor space ratio that is itself conditional (0.70 base, rising to 1.00 if a unit is secured rental or below-market housing, an actual checkbox in the tool, not a static number).
 
-The lot-width and lot-depth sliders also drive a live **unit-count eligibility check** against R1-1's real frontage and lot-area thresholds (10.0m / 306m² for 3–4 units, 13.4m / 464m² for 4–5 units, 15.1m / 557m² for 6–8 units), including a warning when a lot is too small to qualify for a multiplex at all. That's a small, concrete example of the same "structures conditional rules" idea Decoding Urban Form is built around: a real bylaw's numbers aren't one flat figure, they branch on conditions, and the tool represents that branching instead of flattening it into a single value.
+The lot-width and lot-depth sliders also drive a live **unit-count eligibility check** against R1-1's real frontage and lot-area thresholds (10.0m / 306m² for 3–4 units, 13.4m / 464m² for 4–5 units, 15.1m / 557m² for 6–8 units), including a warning when a lot is too small to qualify for a multiplex at all. That's a small, concrete example of structuring conditional rules: a real bylaw's numbers aren't one flat figure, they branch on conditions, and the tool represents that branching instead of flattening it into a single value.
 
 ## AI-assisted parsing, with citations and a reviewer that can suggest a fix
 
@@ -67,7 +67,7 @@ This only works because Anthropic's API explicitly supports direct browser reque
 
 - Plain JavaScript and [Three.js](https://threejs.org/) (loaded via CDN, no build step)
 - A hand-rolled minimal orbit control (drag to rotate, scroll to zoom)
-- Parcel offsetting is a from-scratch half-plane intersection (Sutherland-Hodgman) implementation, verified against known rectangle and triangle test cases (exact area match) before being wired into the UI
+- Parcel offsetting is a from-scratch half-plane intersection (Sutherland-Hodgman) implementation. `npm test` (Node 22+, no dependencies; tests added to this repository in December 2026) checks it against exact hand-computed cases: a rectangle with four different setbacks, a right triangle with a uniform setback (homothety), clockwise vertex order, and the collapse of a parcel under an oversized setback. It also checks the floor-count rule (whichever of height or FAR binds first) and the R1-1 preset values, including the 10 m x 37 m example rising from 1 to 2 floors with the rental bonus. The envelope arithmetic was moved, unchanged, into a pure `computeEnvelope()` function so it can be tested without a browser.
 - The 3D massing is a manually triangulated extrusion (explicit fan triangulation of the footprint for the top/bottom caps, plus a quad per edge for the walls) rather than `THREE.ExtrudeGeometry`, so the x/y/z mapping is explicit and matches the rest of the file's ground-plane convention, no coordinate-space guessing
 - The plan view is a generated SVG, not a second WebGL context, kept simple and easy to verify
 - All the massing logic (footprint, floor count, FAR check, envelope ratio, performance notes) lives in `main.js`'s `regenerate()` function, which now works uniformly on a parcel polygon + per-edge setbacks, whether that polygon came from the simple-mode sliders or an irregular-mode preset
@@ -88,3 +88,8 @@ No build step. Serve the folder and open `index.html`:
 ```
 npx serve .
 ```
+
+## Licence
+
+MIT, for Roman Jahandideh's original code and documentation only. City of Vancouver data and regulatory content,
+and third-party libraries, keep their own terms and attribution; see [LICENSE](LICENSE) for the full scope.
